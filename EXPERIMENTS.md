@@ -18,7 +18,7 @@ table, marked "no", and the next step builds on the last one that did.
 | # | change | why I expected it to help | config | fold 0 | fold 1 | fold 2 | fold 3 | out-of-fold | kept? |
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | the reference, your own run (about 0.194) | | `configs/reference.yaml` | | | | | | yes |
-| 1 | | | | | | | | | |
+| 1 | increase model widths to [16, 32, 64, 128] | expected larger model capacity to improve performance | `configs/model_width_128.yaml` | 0.1629|0.1791 |0.2294 |0.1828 |0.1933 |yes |
 | 2 | | | | | | | | | |
 | 3 | | | | | | | | | |
 | 4 | | | | | | | | | |
