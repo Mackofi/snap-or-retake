@@ -19,8 +19,8 @@ table, marked "no", and the next step builds on the last one that did.
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | the reference, your own run (about 0.194) | | `configs/reference.yaml` | | | | | | yes |
 | 1 | increase model widths to [16, 32, 64, 128] | expected larger model capacity to improve performance | `configs/model_width_128.yaml` | 0.1629|0.1791 |0.2294 |0.1828 |0.1933 |yes |
-| 2 |Change out the CNN model for ResNet-18 (512px) | expected larger and pre-trained model to perform better on this task |`configs/resnet18.yaml` | 0.1298 | 0.1285 |0.1573 |0.1461 |0.1432 |yes |
-| 3 | Increase ResNet-18 image size to 768px. |Larger resolution gives us more details on the small text. |`configs/resnet18_768.yaml` | | | | | | |
+| 2 |Change out the CNN model for ResNet-18 (512px) | expected larger and pre-trained model to perform better on this task |`configs/resnet18.yaml` | 0.1298 | 0.1285 | 0.1573 | 0.1461 | 0.1432 | yes |
+| 3 | Increase ResNet-18 image size to 768px. | Larger resolution gives us more details on the small text. |`configs/resnet18_768.yaml` | 0.1332 | 0.1314 | 0.1696 | 0.1357 | 0.1452 | yes (better leaderboard score) |
 | 4 | | | | | | | | | |
 
 **Selected submission:** step __, `submissions/<file>.csv`, public RMSE ____,
