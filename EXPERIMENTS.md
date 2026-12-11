@@ -39,6 +39,7 @@ table, marked "no", and the next step builds on the last one that did.
 | 19 | Give the Swin-T probe 10% weight and rescale the other five models to 18% each | Fold-0 residual screening suggested a small Swin contribution; the three untouched folds also improved | step 17 + step 18, `scripts/oof.py --weights` | 0.1103 | 0.1224 | 0.1405 | 0.1220 | 0.1255 | yes* |
 | 20 | Average two half-crop-shifted tile grids at inference for both tile seeds | Different grid origins reduce sensitivity to crop boundaries and improve coverage without retraining | step 17 + `configs/resnet18_tiles320x8_offsets_tta.yaml` (`scripts/rescore.py`) | 0.1106 | 0.1214 | 0.1403 | 0.1222 | 0.1254 | yes |
 | 21 | Average four tile-grid origins instead of two | More offsets may cover more document regions | step 20 + `configs/resnet18_tiles320x8_offsets4_tta.yaml` | 0.1108 | 0.1213 | 0.1406 | 0.1221 | 0.1254 | no |
+| 22 | Select the step-17 five-model ensemble as the final submission (no model change) | It has the best reported public RMSE (0.14149); the lower-OOF offset candidate has not been public-scored | `submissions/resnet_tiles_seedavg_ensemble.csv` (step 17) | 0.1108 | 0.1226 | 0.1414 | 0.1223 | 0.1260 | yes |
 
 For steps 4–10, the four validation files are scored with:
 
