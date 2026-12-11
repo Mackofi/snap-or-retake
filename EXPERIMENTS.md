@@ -46,3 +46,11 @@ docker compose run --rm dev python scripts/rescore.py models/resnet18_tiles320x8
 docker compose run --rm dev python scripts/rescore.py models/resnet18_tiles320x8_seed1337 configs/resnet18_tiles320x8_offsets_tta.yaml --out models/resnet18_tiles320x8_offsets_seed1337
 docker compose run --rm dev python scripts/oof.py models/resnet18_768_tta models/resnet18_512_trunk_frozen_d4_tta models/resnet34_512_tta models/resnet18_tiles320x8_offsets_tta models/resnet18_tiles320x8_offsets_seed1337
 ```
+
+**Selected submission:** step 12, `submissions/resnet_tiles_offsets_ensemble.csv`,
+public RMSE **0.14024** (user-reported). Checkpoints:
+`models/resnet18_768_tta/resnet18_768_foldall_seed42.pt`,
+`models/resnet18_512_trunk_frozen_d4_tta/resnet18_512_foldall_seed42.pt`,
+`models/resnet34_512_tta/resnet34_512_foldall_seed42.pt`,
+`models/resnet18_tiles320x8_offsets_tta/resnet18_320_foldall_seed42.pt`, and
+`models/resnet18_tiles320x8_offsets_seed1337/resnet18_320_foldall_seed1337.pt`.
