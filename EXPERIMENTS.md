@@ -39,7 +39,7 @@ table, marked "no", and the next step builds on the last one that did.
 | 19 | Give the Swin-T probe 10% weight and rescale the other five models to 18% each | Fold-0 residual screening suggested a small Swin contribution; the three untouched folds also improved | step 17 + step 18, `scripts/oof.py --weights` | 0.1103 | 0.1224 | 0.1405 | 0.1220 | 0.1255 | yes* |
 | 20 | Average two half-crop-shifted tile grids at inference for both tile seeds | Different grid origins reduce sensitivity to crop boundaries and improve coverage without retraining | step 17 + `configs/resnet18_tiles320x8_offsets_tta.yaml` (`scripts/rescore.py`) | 0.1106 | 0.1214 | 0.1403 | 0.1222 | 0.1254 | yes |
 | 21 | Average four tile-grid origins instead of two | More offsets may cover more document regions | step 20 + `configs/resnet18_tiles320x8_offsets4_tta.yaml` | 0.1108 | 0.1213 | 0.1406 | 0.1221 | 0.1254 | no |
-| 22 | Select the step-17 five-model ensemble as the final submission (no model change) | It has the best reported public RMSE (0.14149); the lower-OOF offset candidate has not been public-scored | `submissions/resnet_tiles_seedavg_ensemble.csv` (step 17) | 0.1108 | 0.1226 | 0.1414 | 0.1223 | 0.1260 | yes |
+| 22 | Select the step-20 two-offset five-model ensemble as the final submission (no model change) | Its reported public RMSE of 0.14024 beats the previous best while retaining the lower group-strict OOF | `submissions/resnet_tiles_offsets_ensemble.csv` (step 20) | 0.1106 | 0.1214 | 0.1403 | 0.1222 | 0.12538 | yes |
 
 For steps 4–10, the four validation files are scored with:
 
@@ -134,20 +134,21 @@ and that seed-1337 folder. For step 18, run the four folds with
 For step 19, use the same six folders and
 `scripts/oof.py --weights 0.18 0.18 0.18 0.18 0.18 0.10`.
 
-**Latest public-scored submission:** step 17,
-`submissions/resnet_tiles_seedavg_ensemble.csv`, public RMSE 0.14149
-(user-reported), OOF RMSE 0.1260. The private score is not visible here.
+**Latest public-scored submission:** step 20,
+`submissions/resnet_tiles_offsets_ensemble.csv`, public RMSE 0.14024
+(user-reported), OOF RMSE 0.12538. The private score is not visible here.
 
-**Best OOF candidate:** step 20, `submissions/resnet_tiles_offsets_ensemble.csv`,
-OOF RMSE 0.12538. It uses two offset grids for each native-tile model and has
-not yet been public-scored.
+Step 20 uses two offset grids for each native-tile model. Its two tile-model
+checkpoints are rescored with `configs/resnet18_tiles320x8_offsets_tta.yaml`;
+the other three models are unchanged from step 17.
 
 **Other Swin alternatives:** step 18 equal-weight OOF 0.1257/public 0.14442;
 step 19 10% Swin OOF 0.1255/public 0.14291 (user-reported). Both are worse on
-the public score than step 17. Step 19's weight was screened on fold 0.
+the public score than step 20. Step 19's weight was screened on fold 0.
 
 **Four-offset tile variant:** step 21 OOF 0.12544, slightly worse than step
-20's 0.12538 despite rounding to the same four decimals.
+20's 0.12538 despite rounding to the same four decimals; it was not
+public-scored.
 
 **Swin-blend base:** step 17, `submissions/resnet_tiles_seedavg_ensemble.csv`,
 OOF RMSE 0.1260. It adds
@@ -163,7 +164,10 @@ OOF RMSE 0.1330, public RMSE 0.15741 (user-reported). Its checkpoints are
 `models/resnet18_512_trunk_frozen_d4_tta/resnet18_512_foldall_seed42.pt`, and
 `models/resnet34_512_tta/resnet34_512_foldall_seed42.pt`.
 
-**Selected by public score:** step 17,
+**Previous public-scored candidate:** step 17,
 `submissions/resnet_tiles_seedavg_ensemble.csv`, public RMSE 0.14149
-(user-reported), OOF RMSE 0.1260. It remains the best public-scored candidate
-despite the lower OOF values of steps 18–20.
+(user-reported), OOF RMSE 0.1260. Step 20 supersedes it.
+
+**Selected by public score:** step 20,
+`submissions/resnet_tiles_offsets_ensemble.csv`, public RMSE 0.14024
+(user-reported), OOF RMSE 0.12538. Step 22 records this final selection.

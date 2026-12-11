@@ -127,24 +127,23 @@ Its score will be close to the reference line but probably not equal to it:
 another seed moves the private score anywhere between 0.204 and 0.216, and
 another GPU or a CPU does the arithmetic in a slightly different order.
 
-The lowest public RMSE so far is **0.14149** for the five-model step-17
-submission (`submissions/resnet_tiles_seedavg_ensemble.csv`, user-reported;
-OOF 0.1260). It combines a 768 px ResNet-18, a trunk-frozen 512 px ResNet-18,
-a 512 px ResNet-34, and two ResNet-18 models that each read 8 native-resolution
-320 px crops of the original photograph (`data/raw`) using independent seeds.
-The crops are the most detailed windows of a grid, and their features are
-pooled. The 768 px ResNet-18, the ResNet-34 and both tile models use
-horizontal-flip test-time augmentation; the trunk-frozen model averages all
-rotations and horizontal reflections.
+The lowest reported public RMSE is **0.14024** for the five-model step-20
+submission (`submissions/resnet_tiles_offsets_ensemble.csv`, user-reported;
+OOF 0.12538). It combines a 768 px ResNet-18, a trunk-frozen 512 px ResNet-18,
+a 512 px ResNet-34, and two independently seeded ResNet-18 tile models. Each
+tile model reads 8 native-resolution 320 px crops of the original photograph
+(`data/raw`) under two shifted grid origins at inference. The 768 px ResNet-18,
+the ResNet-34 and both tile models use horizontal-flip test-time augmentation;
+the trunk-frozen model averages all rotations and horizontal reflections.
 
 New Swin-T candidates had lower OOF but worse public results: the equal-weight
 six-model version scored 0.14442 public (OOF 0.1257), and a fold-0-screened
 90/10 Swin blend scored 0.14291 public (OOF 0.1255, mildly selection-biased).
-Neither replaces step 17. A new inference-only candidate uses two shifted crop
-grids for both tile models; it scores 0.12538 group-strict OOF but has not yet
-been public-scored. The private score is not visible.
+Neither replaces step 20. Step 17's unshifted tile ensemble scored 0.14149
+public (OOF 0.1260). Step 20's shifted-grid variant scored 0.14024 public;
+the private score is not visible.
 
-Reproduce the public-best step 17 and the two-offset candidate:
+Reproduce the selected step 20 and the previous public-best step 17:
 
 ```bash
 docker compose run --rm dev python -m src.train --fold all --config configs/resnet18_768_tta.yaml --out models/resnet18_768_tta
