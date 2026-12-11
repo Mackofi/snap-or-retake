@@ -37,13 +37,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Dataset
 
 from src import tracking
 from src.config import autocast, device, load_config, seed_everything
-from src.data import TARGET, Photos, assign_folds, cache_path, train_table, worker_init
+from src.data import TARGET, Photos, assign_folds, cache_path, make_dataset, train_table, worker_init
 from src.evaluate import predict, rmse
-from src.loss import loss_fn
+from src.loss import loss_fn, within_page_rank_loss
 from src.model import build_model
 from src.optim import lr_at, param_groups
 
@@ -58,6 +58,21 @@ def pixel_stats(ds: Photos, n: int = 200) -> tuple[float, float]:
     idx = np.linspace(0, len(ds) - 1, min(n, len(ds))).astype(int)
     x = torch.stack([ds[i][0] for i in idx])
     return float(x.mean()), float(x.std())
+
+
+class PageAwareDataset(Dataset):
+    """Add training-only page IDs for the optional within-page ranking loss."""
+
+    def __init__(self, base: Dataset, page_ids):
+        self.base = base
+        self.page_ids = list(page_ids)
+
+    def __len__(self) -> int:
+        return len(self.base)
+
+    def __getitem__(self, index: int):
+        image, target = self.base[index]
+        return image, target, torch.tensor(self.page_ids[index], dtype=torch.long)
 
 
 def main() -> None:
@@ -75,6 +90,12 @@ def main() -> None:
     if a.seed is not None:
         cfg["seed"] = a.seed
     d, t = cfg["data"], cfg["train"]
+    horizontal_flip_tta = cfg.get("predict", {}).get("horizontal_flip_tta", False)
+    rotation_tta = cfg.get("predict", {}).get("rotation_tta", False)
+    tile_offsets = cfg.get("predict", {}).get("tile_offsets", [0])
+    tile_k = cfg.get("predict", {}).get("tile_k")
+    pairwise_weight = float(t.get("pairwise_weight", 0.0))
+    pairwise_min_gap = float(t.get("pairwise_min_gap", 0.03))
     # The run's name ends up in every file it writes; keep it unique if you
     # change something that is not in it (or pass another --out).
     name = f"{cfg['model'].get('name', 'smallcnn')}_{d['image_size']}_fold{a.fold}_seed{cfg['seed']}"
@@ -104,16 +125,20 @@ def main() -> None:
     # batch, so that every step's gradient is averaged over the same number of
     # photographs. The generator seeds the shuffling, worker_init the
     # augmentation in each worker process.
-    def loader(rows, augment):
-        ds = Photos([cache_path(cfg, "train", i) for i in rows["image_id"]], rows[TARGET],
-                    size=d["image_size"], augment=augment, max_shift=t["max_shift"])
+    def loader(rows, augment, tile_offset=0, tile_k=None, include_page_ids=False):
+        ds = make_dataset(cfg, "train", rows["image_id"], rows[TARGET], augment=augment,
+                          tile_offset=tile_offset, tile_k=tile_k)
+        if include_page_ids:
+            ds = PageAwareDataset(ds, rows["page_id"])
         g = torch.Generator().manual_seed(cfg["seed"])
         return DataLoader(ds, batch_size=t["batch_size"], shuffle=augment, drop_last=augment,
                           num_workers=t["num_workers"], pin_memory=True, generator=g,
                           worker_init_fn=worker_init, persistent_workers=t["num_workers"] > 0)
 
-    train_dl = loader(tr, augment=True)
-    val_dl = loader(va, augment=False) if len(va) else None
+    train_dl = loader(tr, augment=True, include_page_ids=pairwise_weight > 0)
+    # Tile models may be model on several grids; the per-epoch curve uses the first only.
+    val_dls = [loader(va, False, o, tile_k) for o in tile_offsets] if len(va) else []
+    val_dl = val_dls[0] if val_dls else None
 
     # --- 4. The network. `prior` sets the output bias so that the untrained
     # network already predicts the training mean. The input statistics are
@@ -124,7 +149,7 @@ def main() -> None:
     model = build_model(cfg, prior=float(tr[TARGET].mean()))
     if hasattr(model, "in_mean"):               # a pretrained network brings its own statistics
         mean, std = pixel_stats(Photos([cache_path(cfg, "train", i) for i in tr["image_id"]],
-                                    size=d["image_size"]))
+                                    size=d["image_size"], color=d.get("color", False)))
         model.in_mean.fill_(mean)
         model.in_std.fill_(std)
     model.to(dev)
@@ -140,8 +165,13 @@ def main() -> None:
     log = []
     for epoch in range(1, t["epochs"] + 1):
         model.train()                               # BatchNorm uses batch statistics
-        start, losses = time.time(), []
-        for x, y in train_dl:
+        start, primary_losses, rank_losses = time.time(), [], []
+        for batch in train_dl:
+            if pairwise_weight > 0:
+                x, y, page_ids = batch
+                page_ids = page_ids.to(dev, non_blocking=True)
+            else:
+                x, y = batch
             x, y = x.to(dev, non_blocking=True), y.to(dev, non_blocking=True)
             # The forward pass in bfloat16 where the GPU supports it (faster,
             # half the memory); the loss in full precision.
@@ -149,7 +179,13 @@ def main() -> None:
                 logit = model(x)
             # MSE on the sigmoid of the logit (src/loss.py): the prediction
             # stays in [0, 1] like the label, the loss is the square of the metric.
-            loss = loss_fn(logit, y)
+            primary_loss = loss_fn(logit, y)
+            if pairwise_weight > 0:
+                rank_loss = within_page_rank_loss(logit, y, page_ids, pairwise_min_gap)
+                loss = primary_loss + pairwise_weight * rank_loss
+                rank_losses.append(rank_loss.item())
+            else:
+                loss = primary_loss
             opt.zero_grad(set_to_none=True)
             loss.backward()
             # Clipping the gradient norm at 1 stops a single bad batch from
@@ -157,14 +193,17 @@ def main() -> None:
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
             sched.step()
-            losses.append(loss.item())
+            primary_losses.append(primary_loss.item())
         # train_rmse is measured on augmented photographs while the weights were
         # still changing, so it is only a rough guide; val_rmse (fold runs) is
         # computed after the epoch on every photograph of the held-out fold.
-        row = {"epoch": epoch, "train_rmse": math.sqrt(np.mean(losses)),
+        row = {"epoch": epoch, "train_rmse": math.sqrt(np.mean(primary_losses)),
                "seconds": round(time.time() - start)}
+        if pairwise_weight > 0:
+            row["train_rank_loss"] = float(np.mean(rank_losses))
         if val_dl is not None:
-            row["val_rmse"] = rmse(va[TARGET], predict(model, val_dl, t["amp"]))
+            row["val_rmse"] = rmse(
+                va[TARGET], predict(model, val_dl, t["amp"], horizontal_flip_tta, rotation_tta))
         log.append(row)
         tracking.log({**row, "lr": sched.get_last_lr()[0]})
         print("  " + "  ".join(f"{k} {v:.4f}" if isinstance(v, float) else f"{k} {v}"
@@ -185,7 +224,8 @@ def main() -> None:
         # One row per validation photograph: label, prediction and the columns
         # you need for error analysis. Pool the four folds' files for the
         # out-of-fold RMSE in EXPERIMENTS.md.
-        p = predict(model, val_dl, t["amp"])
+        p = np.mean([predict(model, dl, t["amp"], horizontal_flip_tta, rotation_tta)
+                     for dl in val_dls], axis=0)
         res = va[["image_id", TARGET, "eval_ok", "family"]].assign(pred=p)
         res.to_csv(out / f"{name}_val.csv", index=False)
         # The reported score leaves out the 47 photographs with eval_ok = 0,

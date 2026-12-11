@@ -23,3 +23,21 @@ def to_prediction(out: torch.Tensor) -> torch.Tensor:
 def loss_fn(out: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
     """MSE of the prediction against the label: the loss is the square of the metric (RMSE)."""
     return nn.functional.mse_loss(to_prediction(out), y)
+
+
+def within_page_rank_loss(
+    logits: torch.Tensor,
+    targets: torch.Tensor,
+    page_ids: torch.Tensor,
+    min_gap: float = 0.03,
+) -> torch.Tensor:
+    """Encourage correct usability ordering only for distinct captures of the same page."""
+    delta = targets[:, None] - targets[None, :]
+    same_page = page_ids[:, None] == page_ids[None, :]
+    upper = torch.triu(torch.ones_like(same_page, dtype=torch.bool), diagonal=1)
+    pairs = same_page & upper & (delta.abs() >= min_gap)
+    if not bool(pairs.any()):
+        return logits.sum() * 0.0
+    direction = delta[pairs].sign()
+    logit_delta = logits.float()[:, None] - logits.float()[None, :]
+    return nn.functional.softplus(-direction * logit_delta[pairs]).mean()

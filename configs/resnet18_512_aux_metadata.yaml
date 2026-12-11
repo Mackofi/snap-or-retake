@@ -1,0 +1,39 @@
+# Predict OCR usability while learning language and font-size cues from training metadata.
+
+seed: 42
+
+data:
+  raw: data/raw
+  work: data/work/reference
+  cache_size: 1024
+  image_size: 512
+
+split:
+  column: group_strict
+  n_folds: 4
+
+model:
+  name: resnet18
+  pretrained: true
+  freeze: none
+  dropout: 0.0
+  auxiliary_metadata: true
+
+train:
+  epochs: 12
+  batch_size: 16
+  lr: 3.0e-4
+  backbone_lr: 1.0
+  weight_decay: 0.01
+  warmup: 0.1
+  max_shift: 16
+  amp: true
+  num_workers: 4
+  size_loss_weight: 0.2
+  language_loss_weight: 0.02
+
+predict:
+  horizontal_flip_tta: true
+
+wandb:
+  project: snap-or-retake

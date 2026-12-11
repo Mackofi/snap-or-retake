@@ -34,7 +34,7 @@ import numpy as np
 import torch
 
 from src.config import autocast, device, load_config, seed_everything
-from src.data import TARGET, Photos, cache_path, train_table
+from src.data import TARGET, make_dataset, train_table
 from src.loss import loss_fn, to_prediction
 from src.model import build_model
 
@@ -43,10 +43,9 @@ def one_batch(cfg: dict, n: int) -> tuple[torch.Tensor, torch.Tensor, float]:
     """n training photographs spread over the table, without augmentation, and the training mean."""
     df = train_table(cfg)
     rows = df.iloc[np.linspace(0, len(df) - 1, n).astype(int)]
-    paths = [cache_path(cfg, "train", i) for i in rows["image_id"]]
-    if not paths[0].exists():
-        sys.exit(f"{paths[0]} is missing: run python -m src.prepare first")
-    ds = Photos(paths, rows[TARGET], size=cfg["data"]["image_size"])
+    ds = make_dataset(cfg, "train", rows["image_id"], rows[TARGET])
+    if not ds.paths[0].exists():
+        sys.exit(f"{ds.paths[0]} is missing: run python -m src.prepare first")
     x, y = zip(*(ds[i] for i in range(n)), strict=True)
     return torch.stack(x), torch.stack(y), float(df[TARGET].mean())
 
@@ -120,6 +119,9 @@ def main() -> None:
     report(losses[-1] < 1e-3, "overfit one batch",
            f"loss {losses[0]:.4f} -> {losses[-1]:.5f} in {a.steps} steps, {time.time() - start:.0f} s "
            f"(should end below 0.001)")
+    del model
+    if dev.type == "cuda":
+        torch.cuda.empty_cache()
 
     # 4. The same seed twice: five steps each, from the same seed.
     runs = []

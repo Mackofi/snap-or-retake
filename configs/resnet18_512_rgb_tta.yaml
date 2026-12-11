@@ -1,0 +1,37 @@
+# Lab 6 ResNet-18 at 512 px, preserving RGB channels, with horizontal-flip TTA.
+
+seed: 42
+
+data:
+  raw: data/raw
+  work: data/work/reference
+  cache_size: 1024
+  image_size: 512
+  color: true
+
+split:
+  column: group_strict
+  n_folds: 4
+
+model:
+  name: resnet18
+  pretrained: true
+  freeze: none
+  dropout: 0.0
+
+train:
+  epochs: 12
+  batch_size: 16
+  lr: 3.0e-4
+  backbone_lr: 1.0
+  weight_decay: 0.01
+  warmup: 0.1
+  max_shift: 16
+  amp: true
+  num_workers: 4
+
+predict:
+  horizontal_flip_tta: true
+
+wandb:
+  project: snap-or-retake

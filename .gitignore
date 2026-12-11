@@ -17,6 +17,13 @@ models/*
 # Generated output
 submissions/*
 !submissions/.gitkeep
+!submissions/resnet18_resnet34_d4_ensemble.csv
+!submissions/resnet_tiles_ensemble.csv
+!submissions/resnet_tiles_seedavg_ensemble.csv
+!submissions/resnet_swin_ensemble.csv
+!submissions/resnet_swin_10pct_ensemble.csv
+!submissions/resnet_tiles_offsets_ensemble.csv
+!submissions/resnet_swin_10pct_ensemble.csv
 *.log
 
 # Python
@@ -53,3 +60,35 @@ kaggle.json
 
 # Weights & Biases local run directory
 wandb/
+
+# Keep the selected full-data checkpoints available for the competition hand-in.
+!models/resnet18_512_tta/
+models/resnet18_512_tta/*
+!models/resnet18_512_tta/resnet18_512_foldall_seed42.pt
+!models/resnet18_768_tta/
+models/resnet18_768_tta/*
+!models/resnet18_768_tta/resnet18_768_foldall_seed42.pt
+!models/resnet18_512_trunk_frozen_tta/
+models/resnet18_512_trunk_frozen_tta/*
+!models/resnet18_512_trunk_frozen_tta/resnet18_512_foldall_seed42.pt
+!models/resnet18_512_trunk_frozen_d4_tta/
+models/resnet18_512_trunk_frozen_d4_tta/*
+!models/resnet18_512_trunk_frozen_d4_tta/resnet18_512_foldall_seed42.pt
+!models/resnet18_tiles320x8_tta/
+models/resnet18_tiles320x8_tta/*
+!models/resnet18_tiles320x8_tta/resnet18_320_foldall_seed42.pt
+!models/resnet18_tiles320x8_seed1337/
+models/resnet18_tiles320x8_seed1337/*
+!models/resnet18_tiles320x8_seed1337/resnet18_320_foldall_seed1337.pt
+!models/swin_t_512_linear_tta/
+models/swin_t_512_linear_tta/*
+!models/swin_t_512_linear_tta/swin_t_512_foldall_seed42.pt
+!models/resnet18_tiles320x8_offsets_tta/
+models/resnet18_tiles320x8_offsets_tta/*
+!models/resnet18_tiles320x8_offsets_tta/resnet18_320_foldall_seed42.pt
+!models/resnet18_tiles320x8_offsets_seed1337/
+models/resnet18_tiles320x8_offsets_seed1337/*
+!models/resnet18_tiles320x8_offsets_seed1337/resnet18_320_foldall_seed1337.pt
+!models/resnet34_512_tta/
+models/resnet34_512_tta/*
+!models/resnet34_512_tta/resnet34_512_foldall_seed42.pt

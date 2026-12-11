@@ -127,6 +127,39 @@ Its score will be close to the reference line but probably not equal to it:
 another seed moves the private score anywhere between 0.204 and 0.216, and
 another GPU or a CPU does the arithmetic in a slightly different order.
 
+The lowest public RMSE so far is **0.14149** for the five-model step-17
+submission (`submissions/resnet_tiles_seedavg_ensemble.csv`, user-reported;
+OOF 0.1260). It combines a 768 px ResNet-18, a trunk-frozen 512 px ResNet-18,
+a 512 px ResNet-34, and two ResNet-18 models that each read 8 native-resolution
+320 px crops of the original photograph (`data/raw`) using independent seeds.
+The crops are the most detailed windows of a grid, and their features are
+pooled. The 768 px ResNet-18, the ResNet-34 and both tile models use
+horizontal-flip test-time augmentation; the trunk-frozen model averages all
+rotations and horizontal reflections.
+
+New Swin-T candidates had lower OOF but worse public results: the equal-weight
+six-model version scored 0.14442 public (OOF 0.1257), and a fold-0-screened
+90/10 Swin blend scored 0.14291 public (OOF 0.1255, mildly selection-biased).
+Neither replaces step 17. A new inference-only candidate uses two shifted crop
+grids for both tile models; it scores 0.12538 group-strict OOF but has not yet
+been public-scored. The private score is not visible.
+
+Reproduce the public-best step 17 and the two-offset candidate:
+
+```bash
+docker compose run --rm dev python -m src.train --fold all --config configs/resnet18_768_tta.yaml --out models/resnet18_768_tta
+docker compose run --rm dev python -m src.train --fold all --config configs/resnet18_512_trunk_frozen_d4_tta.yaml --out models/resnet18_512_trunk_frozen_d4_tta
+docker compose run --rm dev python -m src.train --fold all --config configs/resnet34_512_tta.yaml --out models/resnet34_512_tta
+docker compose run --rm dev python -m src.train --fold all --config configs/resnet18_tiles320x8_tta.yaml --out models/resnet18_tiles320x8_tta
+docker compose run --rm dev python -m src.train --fold all --config configs/resnet18_tiles320x8_tta.yaml --seed 1337 --out models/resnet18_tiles320x8_seed1337
+docker compose run --rm dev python -m src.predict models/resnet18_768_tta/resnet18_768_foldall_seed42.pt models/resnet18_512_trunk_frozen_d4_tta/resnet18_512_foldall_seed42.pt models/resnet34_512_tta/resnet34_512_foldall_seed42.pt models/resnet18_tiles320x8_tta/resnet18_320_foldall_seed42.pt models/resnet18_tiles320x8_seed1337/resnet18_320_foldall_seed1337.pt --out submissions/resnet_tiles_seedavg_ensemble.csv
+docker compose run --rm dev python scripts/check_submission.py submissions/resnet_tiles_seedavg_ensemble.csv
+docker compose run --rm dev python scripts/rescore.py models/resnet18_tiles320x8_tta configs/resnet18_tiles320x8_offsets_tta.yaml --out models/resnet18_tiles320x8_offsets_tta
+docker compose run --rm dev python scripts/rescore.py models/resnet18_tiles320x8_seed1337 configs/resnet18_tiles320x8_offsets_tta.yaml --out models/resnet18_tiles320x8_offsets_seed1337
+docker compose run --rm dev python -m src.predict models/resnet18_768_tta/resnet18_768_foldall_seed42.pt models/resnet18_512_trunk_frozen_d4_tta/resnet18_512_foldall_seed42.pt models/resnet34_512_tta/resnet34_512_foldall_seed42.pt models/resnet18_tiles320x8_offsets_tta/resnet18_320_foldall_seed42.pt models/resnet18_tiles320x8_offsets_seed1337/resnet18_320_foldall_seed1337.pt --out submissions/resnet_tiles_offsets_ensemble.csv
+docker compose run --rm dev python scripts/check_submission.py submissions/resnet_tiles_offsets_ensemble.csv
+```
+
 ## Validate on the folds
 
 **Why not just use the leaderboard.** Kaggle scores every upload on all test
@@ -244,6 +277,10 @@ The choices, and the lab each one comes from:
   fold run measures exactly what the `all` run does.
 * **Mirror and shift only** (lab 4). Brightness and blur are what the label
   measures; augmenting them trains the network on wrong labels.
+* **Horizontal-flip test-time augmentation**, when enabled in a config, averages
+  the original and mirrored predictions. The same setting is used by fold
+  validation and by `predict.py`, so the cross-validation score measures the
+  inference path used for the submission.
 * **MSE loss**, because the metric is RMSE.
 
 ## Where to go from here
